@@ -1,5 +1,5 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { getAllBlogPosts } from '@/lib/blog-utils'
+import { getAllBlogPosts } from '@/lib/blog-utils.server'
 
 export const Route = createFileRoute('/blogs/')({
   loader: () => {

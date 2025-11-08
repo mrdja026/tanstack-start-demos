@@ -39,6 +39,51 @@ npm run format
 npm run check
 ```
 
+## Database Setup
+
+This project uses Prisma with PostgreSQL. You can use either Supabase (recommended for quick setup) or Prisma Accelerate.
+
+### Option 1: Supabase (Recommended)
+
+Supabase provides a free PostgreSQL database that's perfect for development.
+
+1. **Create a Supabase account and project:**
+   - Go to [https://supabase.com](https://supabase.com)
+   - Sign up or log in
+   - Click "New Project"
+   - Choose an organization (or create one)
+   - Fill in project details:
+     - Name: `tanstack-dashboards` (or your preferred name)
+     - Database Password: Create a strong password (save this!)
+     - Region: Choose closest to you
+   - Click "Create new project"
+   - Wait 2-3 minutes for the project to be ready
+
+2. **Get your connection string:**
+   - In your Supabase project dashboard, go to **Settings** → **Database**
+   - Scroll down to "Connection string" section
+   - Select "URI" tab
+   - Copy the connection string (it looks like: `postgresql://postgres:[YOUR-PASSWORD]@[PROJECT-REF].supabase.co:5432/postgres`)
+   - Replace `[YOUR-PASSWORD]` with the database password you created
+
+3. **Update `.env.local`:**
+   - Create or edit `.env.local` in the project root
+   - Add your connection string:
+     ```
+     DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@YOUR_PROJECT_REF.supabase.co:5432/postgres?pgbouncer=true&connection_limit=1"
+     ```
+   - Replace `YOUR_PASSWORD` and `YOUR_PROJECT_REF` with your actual values
+
+4. **Push the schema and seed:**
+   ```bash
+   npm run db:push
+   npm run db:seed
+   ```
+
+### Option 2: Prisma Accelerate
+
+If you prefer to use Prisma Accelerate (shown at the bottom of this README), you can use the provided connection string. Update `.env.local` with the Prisma Accelerate connection string.
+
 ## Setting up Clerk
 
 - Set the `VITE_CLERK_PUBLISHABLE_KEY` in your `.env.local`.
@@ -304,17 +349,24 @@ You can find out everything you need to know on how to use TanStack Store in the
 
 Files prefixed with `demo` can be safely deleted. They are there to provide a starting point for you to play around with the features you've installed.
 
+# VC Fund Dashboard
+
+This project includes a VC Fund Dashboard (`/dashboard/vc`) that demonstrates:
+
+- **TanStack Router deferred data loading** - Fast-loading KPIs with slower analytics streaming in
+- **Prisma database models** - Fund, PortfolioCompany, InvestmentRound, QuarterlyMetric, and ExitEvent
+- **Realistic seed data** - Based on Carta Q2 2025 benchmarks
+- **Shadcn UI components** - Cards, tables, badges, and skeletons
+- **TanStack Table** - Sortable, filterable company metrics table
+
+After setting up your database (see Database Setup above), seed the database with:
+
+```bash
+npm run db:seed
+```
+
+Then navigate to `/dashboard/vc` to see the dashboard in action.
+
 # Learn More
 
 You can learn more about all of the offerings from TanStack in the [TanStack documentation](https://tanstack.com).
-
-● Connect to your database →
-│
-│ Use this connection string optimized for Prisma ORM:
-│
-│ prisma+postgres://accelerate.prisma-data.net/?api_key=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqd3RfaWQiOjEsInNlY3VyZV9rZXkiOiJza19kSHpJeDA4NkxzM3JHY2tScW9IMTkiLCJhcGlfa2V5IjoiMDFLOUhFUU5KS0g4WTJaV01DNlMxWjlKUk4iLCJ0ZW5hbnRfaWQiOiIyZjgxNWZhZmFkNDQyOWE2MGQxZDVlNWRlOThjNjZkODg3ODA5Y2Q1ODcwOWI5ZjVkNjYyMTUzMjA5ZGNkYWE1IiwiaW50ZXJuYWxfc2VjcmV0IjoiNDI4YTY5MTUtNzlkMi00OGFhLTliN2ItNmIxMjI2OWI2NTdkIn0.BDe_RUou6KVr67TIpmWYbX55FX56NxZ-\_hEOUpt_wGg
-│
-│
-│ Use this connection string for everything else:
-│
-│ postgresql://2f815fafad4429a60d1d5e5de98c66d887809cd58709b9f5d662153209dcdaa5:sk_dHzIx086Ls3rGckRqoH19@db.prisma.io:5432/postgres?sslmode=require

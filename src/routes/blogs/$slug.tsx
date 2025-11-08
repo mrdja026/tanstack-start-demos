@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import showdown from 'showdown'
-import { getBlogPostBySlug } from '@/lib/blog-utils'
+import { getBlogPostBySlug } from '@/lib/blog-utils.server'
 
 export const Route = createFileRoute('/blogs/$slug')({
   loader: ({ params }) => {

@@ -12,3 +12,109 @@ model Todo {
   title     String
   createdAt DateTime @default(now())
 }
+
+model Fund {
+  id                String            @id @default(cuid())
+  name              String
+  vintage           Int
+  commitments       BigInt            // Total capital committed
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  portfolioCompanies PortfolioCompany[]
+  quarterlyMetrics   QuarterlyMetric[]
+  
+  @@index([vintage])
+}
+
+model PortfolioCompany {
+  id                String            @id @default(cuid())
+  fundId            String
+  name              String
+  sector            String            // e.g., "SaaS", "Fintech", "Healthcare"
+  stage             String            // e.g., "Seed", "Series A", "Series B"
+  ownershipPercent  Float            // Fund's ownership percentage
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  fund              Fund              @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  investmentRounds  InvestmentRound[]
+  quarterlyMetrics  QuarterlyMetric[]
+  exitEvents        ExitEvent[]
+  
+  @@index([fundId])
+  @@index([sector])
+  @@index([stage])
+}
+
+model InvestmentRound {
+  id                String            @id @default(cuid())
+  companyId         String
+  roundType         String            // e.g., "Seed", "Series A", "Series B"
+  amount            BigInt            // Investment amount
+  valuation         BigInt            // Post-money valuation
+  date              DateTime
+  createdAt         DateTime          @default(now())
+  
+  company           PortfolioCompany  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  
+  @@index([companyId])
+  @@index([date])
+}
+
+model QuarterlyMetric {
+  id                String            @id @default(cuid())
+  fundId            String?
+  companyId         String?
+  quarter           String            // Format: "2024-Q1"
+  year              Int
+  quarterNumber     Int               // 1-4
+  
+  // Fund-level metrics
+  nav               BigInt?           // Net Asset Value
+  deployedCapital   BigInt?           // Total deployed capital
+  dryPowder         BigInt?           // Uncommitted capital
+  irr               Float?            // Internal Rate of Return (%)
+  tvpi              Float?            // Total Value to Paid-In
+  dpi               Float?            // Distributions to Paid-In
+  rvpi              Float?            // Residual Value to Paid-In
+  deploymentPercent Float?            // % of commitments deployed
+  
+  // Company-level metrics
+  arr               BigInt?           // Annual Recurring Revenue
+  qoqGrowth         Float?            // Quarter-over-quarter growth (%)
+  netRetention      Float?           // Net Revenue Retention (%)
+  moic              Float?            // Multiple on Invested Capital
+  runwayMonths      Int?              // Cash runway in months
+  burnRate          BigInt?           // Monthly burn rate
+  riskFlag          String?           // Risk indicator
+  
+  createdAt         DateTime          @default(now())
+  
+  fund              Fund?             @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  company           PortfolioCompany? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  
+  @@index([fundId])
+  @@index([companyId])
+  @@index([quarter])
+  @@index([year, quarterNumber])
+}
+
+model ExitEvent {
+  id                String            @id @default(cuid())
+  companyId         String
+  exitType          String            // e.g., "IPO", "Acquisition", "Secondary"
+  exitDate          DateTime
+  exitValuation     BigInt            // Exit valuation
+  proceeds          BigInt            // Proceeds to fund
+  moic              Float             // Multiple on Invested Capital
+  irr               Float?            // IRR for this exit
+  status            String            // "Completed", "Pending", "Forecasted"
+  createdAt         DateTime          @default(now())
+  
+  company           PortfolioCompany  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  
+  @@index([companyId])
+  @@index([exitDate])
+  @@index([status])
+}
