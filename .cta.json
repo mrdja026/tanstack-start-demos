@@ -1,0 +1,25 @@
+{
+  "projectName": "tanstack-dashboards",
+  "mode": "file-router",
+  "typescript": true,
+  "tailwind": true,
+  "packageManager": "npm",
+  "addOnOptions": {
+    "prisma": {
+      "database": "postgres"
+    }
+  },
+  "git": true,
+  "version": 1,
+  "framework": "react-cra",
+  "chosenAddOns": [
+    "eslint",
+    "start",
+    "clerk",
+    "shadcn",
+    "tRPC",
+    "tanstack-query",
+    "store",
+    "prisma"
+  ]
+}
