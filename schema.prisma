@@ -23,6 +23,7 @@ model Fund {
   
   portfolioCompanies PortfolioCompany[]
   quarterlyMetrics   QuarterlyMetric[]
+  documents         Document[]
   
   @@index([vintage])
 }
@@ -41,6 +42,7 @@ model PortfolioCompany {
   investmentRounds  InvestmentRound[]
   quarterlyMetrics  QuarterlyMetric[]
   exitEvents        ExitEvent[]
+  documents         Document[]
   
   @@index([fundId])
   @@index([sector])
@@ -117,4 +119,41 @@ model ExitEvent {
   @@index([companyId])
   @@index([exitDate])
   @@index([status])
+}
+
+enum DocumentCategory {
+  BOARD_DECK
+  FINANCIAL_STATEMENT
+  COMPLIANCE
+  LEGAL
+  CAP_TABLE
+  OTHER
+}
+
+enum DocumentStatus {
+  REQUESTED
+  UPLOADED
+  NEEDS_REVIEW
+}
+
+model Document {
+  id                String            @id @default(cuid())
+  companyId         String
+  fundId            String?
+  title             String
+  category          DocumentCategory
+  quarter           String            // Format: "2025-Q2"
+  status            DocumentStatus
+  storageKey        String            // Path in Supabase Storage
+  sizeBytes         BigInt
+  mimeType          String
+  uploadedBy        String?           // User ID (nullable for now, no auth)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  
+  company           PortfolioCompany  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  fund              Fund?             @relation(fields: [fundId], references: [id], onDelete: Cascade)
+  
+  @@index([companyId])
+  @@index([category, quarter])
 }

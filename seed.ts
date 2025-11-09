@@ -273,6 +273,96 @@ async function generatePortfolioCompany(
     })
   }
   
+  // Generate documents for company
+  const documentsPerCompany = Number.parseInt(
+    process.env.SEED_DOCUMENTS_PER_COMPANY || '2',
+    10,
+  )
+  
+  if (documentsPerCompany > 0) {
+    // Get company's quarters for matching document quarters
+    const companyQuarters = await client.quarterlyMetric.findMany({
+      where: { companyId: company.id },
+      select: { quarter: true },
+      distinct: ['quarter'],
+      orderBy: { quarter: 'desc' },
+      take: 8, // Use last 8 quarters
+    })
+    
+    const quarters = companyQuarters.length > 0
+      ? companyQuarters.map((q) => q.quarter)
+      : [getQuarterString(currentYear, currentQuarter)]
+    
+    // Use deterministic seed based on companyId for reproducibility
+    const companySeed = company.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
+    const originalSeed = faker.seed()
+    faker.seed(companySeed)
+    
+    const categories = [
+      'BOARD_DECK',
+      'FINANCIAL_STATEMENT',
+      'COMPLIANCE',
+      'LEGAL',
+      'CAP_TABLE',
+      'OTHER',
+    ] as const
+    
+    const statuses = ['REQUESTED', 'UPLOADED', 'NEEDS_REVIEW'] as const
+    
+    const mimeTypes = [
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel',
+      'text/csv',
+    ]
+    
+    const documentTitles = [
+      'Board Deck',
+      'Financial Statement',
+      'Compliance Certificate',
+      'Legal Agreement',
+      'Cap Table',
+      'Quarterly Report',
+      'Annual Report',
+      'Audit Report',
+    ]
+    
+    const documentsData = []
+    for (let i = 0; i < documentsPerCompany; i++) {
+      const category = faker.helpers.arrayElement(categories)
+      const quarter = faker.helpers.arrayElement(quarters)
+      const status = faker.helpers.arrayElement(statuses)
+      const title = `${quarter} ${faker.helpers.arrayElement(documentTitles)}`
+      const fileName = `${title.replace(/\s+/g, '-').toLowerCase()}.${category === 'BOARD_DECK' ? 'pdf' : category === 'FINANCIAL_STATEMENT' ? 'xlsx' : 'docx'}`
+      const storageKey = `companies/${company.id}/docs/${fileName}`
+      const sizeBytes = BigInt(faker.number.int({ min: 1024, max: 5 * 1024 * 1024 })) // 1KB to 5MB
+      const mimeType = faker.helpers.arrayElement(mimeTypes)
+      
+      documentsData.push({
+        companyId: company.id,
+        fundId: fundId,
+        title,
+        category,
+        quarter,
+        status,
+        storageKey,
+        sizeBytes,
+        mimeType,
+        uploadedBy: null,
+      })
+    }
+    
+    if (documentsData.length > 0) {
+      await client.document.createMany({
+        data: documentsData,
+      })
+    }
+    
+    // Restore original seed
+    faker.seed(originalSeed)
+  }
+  
   return company
 }
 

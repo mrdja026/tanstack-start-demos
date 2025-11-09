@@ -106,6 +106,55 @@ If you get `Can't reach database server`, check:
 - **Table Editor**: In your Supabase dashboard → **Table Editor** (view your data)
 - **SQL Editor**: In your Supabase dashboard → **SQL Editor** (run queries)
 
+## Storage Setup (Portfolio Documents)
+
+### 6. Create Storage Bucket
+
+1. In your Supabase project dashboard, click **Storage** in the left sidebar
+2. Click **"New bucket"**
+3. Fill in:
+   - **Name**: `portfolio-docs`
+   - **Public bucket**: Unchecked (private bucket)
+   - **File size limit**: 6 MB (for standard uploads; resumable uploads can be configured later for larger files)
+   - **Allowed MIME types**: Leave empty to allow all types, or specify: `application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`
+4. Click **"Create bucket"**
+
+### 7. Configure RLS Policies
+
+Even though authentication is not implemented yet, set up RLS policies to prepare for production:
+
+1. In the Storage section, click on the `portfolio-docs` bucket
+2. Go to **"Policies"** tab
+3. Add the following policies (using SQL):
+
+**Policy: Allow server-signed uploads only**
+```sql
+-- Insert policy: Only allow uploads via server-signed URLs
+CREATE POLICY "Server-signed uploads only"
+ON storage.objects FOR INSERT
+TO authenticated
+WITH CHECK (
+  bucket_id = 'portfolio-docs' AND
+  (storage.foldername(name))[1] = 'companies'
+);
+```
+
+**Policy: Allow authenticated reads**
+```sql
+-- Select policy: Allow authenticated users to read documents
+CREATE POLICY "Authenticated read access"
+ON storage.objects FOR SELECT
+TO authenticated
+USING (bucket_id = 'portfolio-docs');
+```
+
+**Note**: For the demo without authentication, these policies won't be enforced. When implementing real authentication, ensure uploads are signed by the server using service role key, and reads are authenticated via user tokens.
+
+### 8. Upload Protocol
+
+- **Standard uploads**: Use multipart uploads for files < 6 MB
+- **Resumable uploads**: For future implementation, use Supabase Storage's resumable upload API for larger files (see [Supabase Storage Resumable Uploads](https://supabase.com/docs/guides/storage/uploads/resumable-uploads))
+
 ## Next Steps
 
 Once your database is set up:
@@ -113,4 +162,5 @@ Once your database is set up:
 - Explore the dashboard at `/dashboard/vc`
 - Check out the seed data structure in `seed.ts`
 - Modify analytics queries in `src/lib/vc-analytics.ts`
+- Configure Storage bucket for document uploads (see Storage Setup section above)
 

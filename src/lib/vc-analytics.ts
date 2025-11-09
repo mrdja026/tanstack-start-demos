@@ -22,6 +22,8 @@ export interface FastSnapshot {
   totalCommitments: bigint
   totalDeployed: bigint
   totalNAV: bigint
+  totalDocuments: number
+  averageDocumentsPerCompany: number
 }
 
 export interface SectorAllocation {
@@ -116,6 +118,12 @@ export async function getFastSnapshot(): Promise<FastSnapshot> {
       ? (Number(totalDeployed) / Number(totalCommitments)) * 100
       : 0
 
+  // Get document counts
+  const totalDocuments = await prisma.document.count()
+  const totalCompanies = await prisma.portfolioCompany.count()
+  const averageDocumentsPerCompany =
+    totalCompanies > 0 ? totalDocuments / totalCompanies : 0
+
   return {
     netIRR: netIRR * 100, // Convert to percentage
     tvpi,
@@ -126,6 +134,8 @@ export async function getFastSnapshot(): Promise<FastSnapshot> {
     totalCommitments,
     totalDeployed,
     totalNAV,
+    totalDocuments,
+    averageDocumentsPerCompany,
   }
 }
 

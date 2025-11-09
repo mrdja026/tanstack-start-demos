@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as BlogsIndexRouteImport } from './routes/blogs/index'
 import { Route as AboutIndexRouteImport } from './routes/about/index'
 import { Route as DemoTrpcTodoRouteImport } from './routes/demo/trpc-todo'
 import { Route as DemoTanstackQueryRouteImport } from './routes/demo/tanstack-query'
@@ -18,7 +17,6 @@ import { Route as DemoStoreRouteImport } from './routes/demo/store'
 import { Route as DemoPrismaRouteImport } from './routes/demo/prisma'
 import { Route as DemoClerkRouteImport } from './routes/demo/clerk'
 import { Route as DashboardVcRouteImport } from './routes/dashboard/vc'
-import { Route as BlogsSlugRouteImport } from './routes/blogs/$slug'
 import { Route as AboutSubRouteRouteImport } from './routes/about/sub-route'
 import { Route as DemoStartServerFuncsRouteImport } from './routes/demo/start.server-funcs'
 import { Route as DemoStartApiRequestRouteImport } from './routes/demo/start.api-request'
@@ -33,11 +31,6 @@ import { Route as DemoStartSsrDataOnlyRouteImport } from './routes/demo/start.ss
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogsIndexRoute = BlogsIndexRouteImport.update({
-  id: '/blogs/',
-  path: '/blogs/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutIndexRoute = AboutIndexRouteImport.update({
@@ -73,11 +66,6 @@ const DemoClerkRoute = DemoClerkRouteImport.update({
 const DashboardVcRoute = DashboardVcRouteImport.update({
   id: '/dashboard/vc',
   path: '/dashboard/vc',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BlogsSlugRoute = BlogsSlugRouteImport.update({
-  id: '/blogs/$slug',
-  path: '/blogs/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutSubRouteRoute = AboutSubRouteRouteImport.update({
@@ -134,7 +122,6 @@ const DemoStartSsrDataOnlyRoute = DemoStartSsrDataOnlyRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about/sub-route': typeof AboutSubRouteRoute
-  '/blogs/$slug': typeof BlogsSlugRoute
   '/dashboard/vc': typeof DashboardVcRoute
   '/demo/clerk': typeof DemoClerkRoute
   '/demo/prisma': typeof DemoPrismaRoute
@@ -142,7 +129,6 @@ export interface FileRoutesByFullPath {
   '/demo/tanstack-query': typeof DemoTanstackQueryRoute
   '/demo/trpc-todo': typeof DemoTrpcTodoRoute
   '/about': typeof AboutIndexRoute
-  '/blogs': typeof BlogsIndexRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/demo/api/names': typeof DemoApiNamesRoute
   '/demo/api/tq-todos': typeof DemoApiTqTodosRoute
@@ -156,7 +142,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about/sub-route': typeof AboutSubRouteRoute
-  '/blogs/$slug': typeof BlogsSlugRoute
   '/dashboard/vc': typeof DashboardVcRoute
   '/demo/clerk': typeof DemoClerkRoute
   '/demo/prisma': typeof DemoPrismaRoute
@@ -164,7 +149,6 @@ export interface FileRoutesByTo {
   '/demo/tanstack-query': typeof DemoTanstackQueryRoute
   '/demo/trpc-todo': typeof DemoTrpcTodoRoute
   '/about': typeof AboutIndexRoute
-  '/blogs': typeof BlogsIndexRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/demo/api/names': typeof DemoApiNamesRoute
   '/demo/api/tq-todos': typeof DemoApiTqTodosRoute
@@ -179,7 +163,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about/sub-route': typeof AboutSubRouteRoute
-  '/blogs/$slug': typeof BlogsSlugRoute
   '/dashboard/vc': typeof DashboardVcRoute
   '/demo/clerk': typeof DemoClerkRoute
   '/demo/prisma': typeof DemoPrismaRoute
@@ -187,7 +170,6 @@ export interface FileRoutesById {
   '/demo/tanstack-query': typeof DemoTanstackQueryRoute
   '/demo/trpc-todo': typeof DemoTrpcTodoRoute
   '/about/': typeof AboutIndexRoute
-  '/blogs/': typeof BlogsIndexRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/demo/api/names': typeof DemoApiNamesRoute
   '/demo/api/tq-todos': typeof DemoApiTqTodosRoute
@@ -203,7 +185,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about/sub-route'
-    | '/blogs/$slug'
     | '/dashboard/vc'
     | '/demo/clerk'
     | '/demo/prisma'
@@ -211,7 +192,6 @@ export interface FileRouteTypes {
     | '/demo/tanstack-query'
     | '/demo/trpc-todo'
     | '/about'
-    | '/blogs'
     | '/api/trpc/$'
     | '/demo/api/names'
     | '/demo/api/tq-todos'
@@ -225,7 +205,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about/sub-route'
-    | '/blogs/$slug'
     | '/dashboard/vc'
     | '/demo/clerk'
     | '/demo/prisma'
@@ -233,7 +212,6 @@ export interface FileRouteTypes {
     | '/demo/tanstack-query'
     | '/demo/trpc-todo'
     | '/about'
-    | '/blogs'
     | '/api/trpc/$'
     | '/demo/api/names'
     | '/demo/api/tq-todos'
@@ -247,7 +225,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/about/sub-route'
-    | '/blogs/$slug'
     | '/dashboard/vc'
     | '/demo/clerk'
     | '/demo/prisma'
@@ -255,7 +232,6 @@ export interface FileRouteTypes {
     | '/demo/tanstack-query'
     | '/demo/trpc-todo'
     | '/about/'
-    | '/blogs/'
     | '/api/trpc/$'
     | '/demo/api/names'
     | '/demo/api/tq-todos'
@@ -270,7 +246,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutSubRouteRoute: typeof AboutSubRouteRoute
-  BlogsSlugRoute: typeof BlogsSlugRoute
   DashboardVcRoute: typeof DashboardVcRoute
   DemoClerkRoute: typeof DemoClerkRoute
   DemoPrismaRoute: typeof DemoPrismaRoute
@@ -278,7 +253,6 @@ export interface RootRouteChildren {
   DemoTanstackQueryRoute: typeof DemoTanstackQueryRoute
   DemoTrpcTodoRoute: typeof DemoTrpcTodoRoute
   AboutIndexRoute: typeof AboutIndexRoute
-  BlogsIndexRoute: typeof BlogsIndexRoute
   ApiTrpcSplatRoute: typeof ApiTrpcSplatRoute
   DemoApiNamesRoute: typeof DemoApiNamesRoute
   DemoApiTqTodosRoute: typeof DemoApiTqTodosRoute
@@ -297,13 +271,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blogs/': {
-      id: '/blogs/'
-      path: '/blogs'
-      fullPath: '/blogs'
-      preLoaderRoute: typeof BlogsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about/': {
@@ -353,13 +320,6 @@ declare module '@tanstack/react-router' {
       path: '/dashboard/vc'
       fullPath: '/dashboard/vc'
       preLoaderRoute: typeof DashboardVcRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/blogs/$slug': {
-      id: '/blogs/$slug'
-      path: '/blogs/$slug'
-      fullPath: '/blogs/$slug'
-      preLoaderRoute: typeof BlogsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about/sub-route': {
@@ -438,7 +398,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutSubRouteRoute: AboutSubRouteRoute,
-  BlogsSlugRoute: BlogsSlugRoute,
   DashboardVcRoute: DashboardVcRoute,
   DemoClerkRoute: DemoClerkRoute,
   DemoPrismaRoute: DemoPrismaRoute,
@@ -446,7 +405,6 @@ const rootRouteChildren: RootRouteChildren = {
   DemoTanstackQueryRoute: DemoTanstackQueryRoute,
   DemoTrpcTodoRoute: DemoTrpcTodoRoute,
   AboutIndexRoute: AboutIndexRoute,
-  BlogsIndexRoute: BlogsIndexRoute,
   ApiTrpcSplatRoute: ApiTrpcSplatRoute,
   DemoApiNamesRoute: DemoApiNamesRoute,
   DemoApiTqTodosRoute: DemoApiTqTodosRoute,

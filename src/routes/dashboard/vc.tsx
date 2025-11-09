@@ -1,4 +1,5 @@
-import { Await, createFileRoute } from '@tanstack/react-router'
+import { Await, createFileRoute, useRouter } from '@tanstack/react-router'
+import { createServerFn } from '@tanstack/react-start'
 import {
   getFastSnapshot,
   getSectorAllocations,
@@ -9,6 +10,14 @@ import {
   type CompanyKPITrend,
   type ExitPipelineItem,
 } from '@/lib/vc-analytics'
+import {
+  createDocumentUploadUrl,
+  updateCompanyDocuments,
+  getCompanyDocuments,
+  createDocument,
+  type Document,
+  type DocumentUpdate,
+} from '@/lib/vc-documents'
 import {
   Card,
   CardContent,
@@ -29,7 +38,7 @@ import {
 } from '@/components/ui/table'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, useCallback, useEffect } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
   useReactTable,
@@ -42,6 +51,79 @@ import {
   type ColumnFiltersState,
 } from '@tanstack/react-table'
 import { ArrowUpDown } from 'lucide-react'
+
+// Server functions for document operations
+const getDocumentsForCompany = createServerFn({
+  method: 'POST',
+})
+  .inputValidator((data: { companyId: string }) => {
+    if (!data.companyId) {
+      throw new Error('companyId is required')
+    }
+    return data
+  })
+  .handler(async ({ data }) => {
+    return await getCompanyDocuments(data.companyId)
+  })
+
+const createUploadUrl = createServerFn({
+  method: 'POST',
+})
+  .inputValidator((data: { companyId: string; fileName: string; mimeType: string }) => {
+    if (!data.companyId || !data.fileName || !data.mimeType) {
+      throw new Error('companyId, fileName, and mimeType are required')
+    }
+    return data
+  })
+  .handler(async ({ data }) => {
+    return await createDocumentUploadUrl(data.companyId, data.fileName, data.mimeType)
+  })
+
+const updateDocuments = createServerFn({
+  method: 'POST',
+})
+  .inputValidator((data: { updates: DocumentUpdate[] }) => {
+    if (!data.updates || data.updates.length === 0) {
+      throw new Error('At least one document update is required')
+    }
+    return data
+  })
+  .handler(async ({ data }) => {
+    return await updateCompanyDocuments(data.updates)
+  })
+
+const createDocumentRecord = createServerFn({
+  method: 'POST',
+})
+  .inputValidator(
+    (data: {
+      companyId: string
+      title: string
+      category: string
+      quarter: string
+      status: string
+      storageKey: string
+      sizeBytes: bigint
+      mimeType: string
+    }) => {
+      if (!data.companyId || !data.title || !data.storageKey) {
+        throw new Error('companyId, title, and storageKey are required')
+      }
+      return data
+    },
+  )
+  .handler(async ({ data }) => {
+    return await createDocument({
+      companyId: data.companyId,
+      title: data.title,
+      category: data.category as Document['category'],
+      quarter: data.quarter,
+      status: data.status as Document['status'],
+      storageKey: data.storageKey,
+      sizeBytes: data.sizeBytes,
+      mimeType: data.mimeType,
+    })
+  })
 
 export const Route = createFileRoute('/dashboard/vc')({
   loader: async () => {
@@ -94,6 +176,7 @@ function DashboardSkeleton() {
 function DashboardComponent() {
   const { fastSnapshot, sectorAllocations, companyKPITrends, exitPipeline } =
     Route.useLoaderData()
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null)
 
   return (
     <div className="container mx-auto px-4 py-8 space-y-8">
@@ -146,7 +229,9 @@ function DashboardComponent() {
         </Await>
       </div>
 
-      {/* Company Metrics Table */}
+      {/* Company Metrics Table with Side Panel */}
+      <div className="flex gap-6">
+        <div className="flex-1">
       <Await
         promise={companyKPITrends}
         fallback={
@@ -195,9 +280,20 @@ function DashboardComponent() {
               </Card>
             )
           }
-          return <CompanyMetricsTable companies={companies} />
+              return (
+                <CompanyMetricsTable
+                  companies={companies}
+                  selectedCompanyId={selectedCompanyId}
+                  onSelectCompany={setSelectedCompanyId}
+                />
+              )
         }}
       </Await>
+        </div>
+
+        {/* Fixed Side Panel */}
+        <DocumentsPanel companyId={selectedCompanyId} />
+      </div>
     </div>
   )
 }
@@ -338,7 +434,447 @@ function ExitPipelineCard({ exits }: { exits: ExitPipelineItem[] }) {
   )
 }
 
-function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
+function DocumentsPanel({ companyId }: { companyId: string | null }) {
+  const router = useRouter()
+  const [documents, setDocuments] = useState<Document[]>([])
+  const [selectedDocumentIds, setSelectedDocumentIds] = useState<Set<string>>(
+    new Set(),
+  )
+  const [searchQuery, setSearchQuery] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [isUploading, setIsUploading] = useState(false)
+  const [isUpdating, setIsUpdating] = useState(false)
+  const [editingDocuments, setEditingDocuments] = useState<Document[]>([])
+  const [showEditForm, setShowEditForm] = useState(false)
+
+  // Fetch documents when companyId changes
+  useEffect(() => {
+    if (!companyId) {
+      setDocuments([])
+      return
+    }
+
+    setIsLoading(true)
+    getDocumentsForCompany({ data: { companyId } })
+      .then((docs) => {
+        setDocuments(docs)
+        setIsLoading(false)
+      })
+      .catch((error) => {
+        console.error('Failed to load documents:', error)
+        setIsLoading(false)
+      })
+  }, [companyId])
+
+  const filteredDocuments = useMemo(() => {
+    if (!searchQuery) return documents
+    const query = searchQuery.toLowerCase()
+    return documents.filter((doc) =>
+      doc.title.toLowerCase().includes(query),
+    )
+  }, [documents, searchQuery])
+
+  const handleToggleSelect = useCallback((documentId: string) => {
+    setSelectedDocumentIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(documentId)) {
+        next.delete(documentId)
+      } else {
+        next.add(documentId)
+      }
+      return next
+    })
+  }, [])
+
+  const handleSelectAll = useCallback(() => {
+    if (selectedDocumentIds.size === filteredDocuments.length) {
+      setSelectedDocumentIds(new Set())
+    } else {
+      setSelectedDocumentIds(new Set(filteredDocuments.map((d) => d.id)))
+    }
+  }, [filteredDocuments, selectedDocumentIds.size])
+
+  const handleUpload = useCallback(async () => {
+    if (!companyId) return
+
+    setIsUploading(true)
+    try {
+      const fileName = `Document-${Date.now()}.pdf`
+      const mimeType = 'application/pdf'
+      const uploadResult = await createUploadUrl({
+        data: { companyId, fileName, mimeType },
+      })
+
+      // Simulate upload completion and create document record
+      // In production, this would upload to the signed URL first
+      const newDocument = await createDocumentRecord({
+        data: {
+          companyId,
+          title: fileName.replace('.pdf', ''),
+          category: 'OTHER',
+          quarter: '2025-Q2',
+          status: 'UPLOADED',
+          storageKey: uploadResult.storageKey,
+          sizeBytes: BigInt(1024 * 1024), // 1MB fake size
+          mimeType,
+        },
+      })
+
+      setDocuments((prev) => [newDocument, ...prev])
+      setIsUploading(false)
+      router.invalidate()
+    } catch (error) {
+      console.error('Failed to upload document:', error)
+      setIsUploading(false)
+    }
+  }, [companyId, router])
+
+  const handleUpdateClick = useCallback(() => {
+    const selectedDocs = documents.filter((d) =>
+      selectedDocumentIds.has(d.id),
+    )
+    setEditingDocuments(selectedDocs)
+    setShowEditForm(true)
+  }, [documents, selectedDocumentIds])
+
+  const handleSaveUpdates = useCallback(async () => {
+    if (editingDocuments.length === 0) return
+
+    setIsUpdating(true)
+    try {
+      const updates: DocumentUpdate[] = editingDocuments.map((doc) => ({
+        id: doc.id,
+        title: doc.title,
+        category: doc.category,
+        quarter: doc.quarter,
+        status: doc.status,
+      }))
+
+      const updated = await updateDocuments({ data: { updates } })
+      
+      // Update local state
+      setDocuments((prev) =>
+        prev.map((doc) => {
+          const updatedDoc = updated.find((u) => u.id === doc.id)
+          return updatedDoc || doc
+        }),
+      )
+
+      setSelectedDocumentIds(new Set())
+      setShowEditForm(false)
+      setEditingDocuments([])
+      setIsUpdating(false)
+      router.invalidate()
+    } catch (error) {
+      console.error('Failed to update documents:', error)
+      setIsUpdating(false)
+    }
+  }, [editingDocuments, router])
+
+  const getStatusBadgeVariant = (status: string) => {
+    switch (status) {
+      case 'UPLOADED':
+        return 'default'
+      case 'REQUESTED':
+        return 'secondary'
+      case 'NEEDS_REVIEW':
+        return 'destructive'
+      default:
+        return 'outline'
+    }
+  }
+
+  const getCategoryBadgeVariant = (category: string) => {
+    switch (category) {
+      case 'BOARD_DECK':
+        return 'default'
+      case 'FINANCIAL_STATEMENT':
+        return 'secondary'
+      case 'COMPLIANCE':
+        return 'outline'
+      default:
+        return 'outline'
+    }
+  }
+
+  return (
+    <div className="w-96 flex-shrink-0">
+      <Card className="h-full">
+        <CardHeader>
+          <CardTitle>Documents</CardTitle>
+          <CardDescription>
+            {companyId
+              ? 'Manage company documents'
+              : 'Select a company to view documents'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {!companyId ? (
+            <p className="text-sm text-muted-foreground text-center py-8">
+              Select a company from the table to view and manage documents
+            </p>
+          ) : (
+            <>
+              {/* Search and Actions */}
+              <div className="space-y-2">
+                <Input
+                  placeholder="Search documents..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleUpload}
+                    disabled={isUploading}
+                    size="sm"
+                    className="flex-1"
+                  >
+                    {isUploading ? 'Uploading...' : 'Upload Document'}
+                  </Button>
+                  <Button
+                    onClick={handleUpdateClick}
+                    disabled={
+                      selectedDocumentIds.size === 0 || isUpdating
+                    }
+                    size="sm"
+                    variant="outline"
+                    className="flex-1"
+                  >
+                    Update ({selectedDocumentIds.size})
+                  </Button>
+                </div>
+              </div>
+
+              {/* Document List */}
+              {isLoading ? (
+                <div className="space-y-2">
+                  {[1, 2, 3].map((i) => (
+                    <Skeleton key={i} className="h-20 w-full" />
+                  ))}
+                </div>
+              ) : filteredDocuments.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  {searchQuery
+                    ? 'No documents match your search'
+                    : 'No documents found'}
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-[600px] overflow-y-auto">
+                  {/* Select All */}
+                  <div className="flex items-center gap-2 pb-2 border-b">
+                    <input
+                      type="checkbox"
+                      checked={
+                        filteredDocuments.length > 0 &&
+                        selectedDocumentIds.size === filteredDocuments.length
+                      }
+                      onChange={handleSelectAll}
+                      className="rounded border-gray-300"
+                    />
+                    <span className="text-sm text-muted-foreground">
+                      Select all
+                    </span>
+                  </div>
+
+                  {/* Documents */}
+                  {filteredDocuments.map((doc) => (
+                    <div
+                      key={doc.id}
+                      className="border rounded-lg p-3 space-y-2 hover:bg-muted/50 transition-colors"
+                    >
+                      <div className="flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedDocumentIds.has(doc.id)}
+                          onChange={() => handleToggleSelect(doc.id)}
+                          className="mt-1 rounded border-gray-300"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-sm truncate">
+                            {doc.title}
+                          </p>
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            <Badge
+                              variant={getCategoryBadgeVariant(doc.category)}
+                              className="text-xs"
+                            >
+                              {doc.category.replace('_', ' ')}
+                            </Badge>
+                            <Badge
+                              variant={getStatusBadgeVariant(doc.status)}
+                              className="text-xs"
+                            >
+                              {doc.status.replace('_', ' ')}
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">
+                              {doc.quarter}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            {(Number(doc.sizeBytes) / 1024).toFixed(0)} KB
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Edit Form Modal */}
+              {showEditForm && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                  <Card className="w-full max-w-md">
+                    <CardHeader>
+                      <CardTitle>Edit Documents</CardTitle>
+                      <CardDescription>
+                        Update {editingDocuments.length} document
+                        {editingDocuments.length > 1 ? 's' : ''}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {editingDocuments.map((doc) => (
+                        <div key={doc.id} className="space-y-2 border p-3 rounded">
+                          <p className="font-medium text-sm">{doc.title}</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="text-xs text-muted-foreground">
+                                Title
+                              </label>
+                              <Input
+                                value={doc.title}
+                                onChange={(e) => {
+                                  setEditingDocuments((prev) =>
+                                    prev.map((d) =>
+                                      d.id === doc.id
+                                        ? { ...d, title: e.target.value }
+                                        : d,
+                                    ),
+                                  )
+                                }}
+                                size="sm"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-xs text-muted-foreground">
+                                Category
+                              </label>
+                              <select
+                                value={doc.category}
+                                onChange={(e) => {
+                                  setEditingDocuments((prev) =>
+                                    prev.map((d) =>
+                                      d.id === doc.id
+                                        ? {
+                                            ...d,
+                                            category: e.target
+                                              .value as Document['category'],
+                                          }
+                                        : d,
+                                    ),
+                                  )
+                                }}
+                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                              >
+                                <option value="BOARD_DECK">Board Deck</option>
+                                <option value="FINANCIAL_STATEMENT">
+                                  Financial Statement
+                                </option>
+                                <option value="COMPLIANCE">Compliance</option>
+                                <option value="LEGAL">Legal</option>
+                                <option value="CAP_TABLE">Cap Table</option>
+                                <option value="OTHER">Other</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="text-xs text-muted-foreground">
+                                Quarter
+                              </label>
+                              <Input
+                                value={doc.quarter}
+                                onChange={(e) => {
+                                  setEditingDocuments((prev) =>
+                                    prev.map((d) =>
+                                      d.id === doc.id
+                                        ? { ...d, quarter: e.target.value }
+                                        : d,
+                                    ),
+                                  )
+                                }}
+                                placeholder="2025-Q2"
+                                size="sm"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-xs text-muted-foreground">
+                                Status
+                              </label>
+                              <select
+                                value={doc.status}
+                                onChange={(e) => {
+                                  setEditingDocuments((prev) =>
+                                    prev.map((d) =>
+                                      d.id === doc.id
+                                        ? {
+                                            ...d,
+                                            status: e.target
+                                              .value as Document['status'],
+                                          }
+                                        : d,
+                                    ),
+                                  )
+                                }}
+                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                              >
+                                <option value="REQUESTED">Requested</option>
+                                <option value="UPLOADED">Uploaded</option>
+                                <option value="NEEDS_REVIEW">
+                                  Needs Review
+                                </option>
+                              </select>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      <div className="flex gap-2 pt-2">
+                        <Button
+                          onClick={handleSaveUpdates}
+                          disabled={isUpdating}
+                          className="flex-1"
+                        >
+                          {isUpdating ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            setShowEditForm(false)
+                            setEditingDocuments([])
+                          }}
+                          variant="outline"
+                          disabled={isUpdating}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+function CompanyMetricsTable({
+  companies,
+  selectedCompanyId,
+  onSelectCompany,
+}: {
+  companies: CompanyKPITrend[]
+  selectedCompanyId: string | null
+  onSelectCompany: (companyId: string | null) => void
+}) {
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [globalFilter, setGlobalFilter] = useState('')
@@ -362,6 +898,7 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
     () => [
       {
         accessorKey: 'name',
+        size: 200,
         header: ({ column }) => {
           return (
             <Button
@@ -382,6 +919,7 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
       },
       {
         accessorKey: 'sector',
+        size: 120,
         header: 'Sector',
         cell: ({ row }) => (
           <Badge variant="outline">{row.getValue('sector')}</Badge>
@@ -392,6 +930,7 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
       },
       {
         accessorKey: 'stage',
+        size: 100,
         header: ({ column }) => {
           return (
             <Button
@@ -412,6 +951,7 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
       },
       {
         accessorKey: 'ownershipPercent',
+        size: 110,
         header: ({ column }) => {
           return (
             <Button
@@ -432,6 +972,7 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
       },
       {
         accessorKey: 'arr',
+        size: 140,
         header: ({ column }) => {
           return (
             <Button
@@ -450,6 +991,7 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
       },
       {
         accessorKey: 'qoqGrowth',
+        size: 120,
         header: ({ column }) => {
           return (
             <Button
@@ -469,6 +1011,7 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
       },
       {
         accessorKey: 'netRetention',
+        size: 130,
         header: ({ column }) => {
           return (
             <Button
@@ -488,6 +1031,7 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
       },
       {
         accessorKey: 'moic',
+        size: 100,
         header: ({ column }) => {
           return (
             <Button
@@ -509,6 +1053,7 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
       },
       {
         accessorKey: 'runwayMonths',
+        size: 110,
         header: ({ column }) => {
           return (
             <Button
@@ -530,6 +1075,7 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
       },
       {
         accessorKey: 'riskFlag',
+        size: 100,
         header: 'Risk',
         cell: ({ row }) => {
           const risk = row.getValue<string | null>('riskFlag')
@@ -576,6 +1122,12 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
       columnFilters,
       globalFilter,
     },
+    defaultColumn: {
+      size: 150,
+      minSize: 100,
+      maxSize: 500,
+    },
+    columnResizeMode: 'onChange',
   })
 
   // Virtualization setup
@@ -687,91 +1239,141 @@ function CompanyMetricsTable({ companies }: { companies: CompanyKPITrend[] }) {
               className="h-[600px] overflow-auto"
               style={{ contain: 'strict' }}
             >
-              <Table>
-                <TableHeader className="sticky top-0 z-10 bg-background">
-                  {table.getHeaderGroups().map((headerGroup) => (
-                    <TableRow key={headerGroup.id}>
-                      {headerGroup.headers.map((header) => (
-                        <TableHead key={header.id}>
-                          {header.isPlaceholder
-                            ? null
-                            : header.column.getCanSort()
-                              ? header.column.columnDef.header
-                              : header.column.columnDef.header}
-                        </TableHead>
-                      ))}
-                    </TableRow>
-                  ))}
-                </TableHeader>
-                <TableBody
-                  style={{
-                    height: `${rowVirtualizer.getTotalSize()}px`,
-                    position: 'relative',
-                  }}
+              <div className="relative w-full overflow-x-auto">
+                <table
+                  style={{ tableLayout: 'fixed', width: '100%' }}
+                  className="w-full caption-bottom text-sm"
                 >
-                  {rows.length > 0 ? (
-                    (() => {
-                      const virtualItems = rowVirtualizer.getVirtualItems()
-                      if (virtualItems.length === 0) {
-                        // Fallback if virtualizer hasn't initialized yet
-                        return rows.slice(0, 20).map((row) => (
-                          <TableRow
-                            key={row.id}
-                            data-state={row.getIsSelected() && 'selected'}
-                          >
-                            {row.getVisibleCells().map((cell) => (
-                              <TableCell key={cell.id}>
-                                {cell.column.columnDef.cell
-                                  ? cell.column.columnDef.cell(
-                                      cell.getContext(),
-                                    )
-                                  : cell.getValue()}
-                              </TableCell>
-                            ))}
-                          </TableRow>
-                        ))
-                      }
-                      return virtualItems.map((virtualRow) => {
-                        const row = rows[virtualRow.index]
-                        if (!row) return null
-                        return (
-                          <TableRow
-                            key={row.id}
-                            data-state={row.getIsSelected() && 'selected'}
-                            style={{
-                              position: 'absolute',
-                              top: 0,
-                              left: 0,
-                              width: '100%',
-                              height: `${virtualRow.size}px`,
-                              transform: `translateY(${virtualRow.start}px)`,
-                            }}
-                          >
-                            {row.getVisibleCells().map((cell) => (
-                              <TableCell key={cell.id}>
-                                {cell.column.columnDef.cell
-                                  ? cell.column.columnDef.cell(
-                                      cell.getContext(),
-                                    )
-                                  : cell.getValue()}
-                              </TableCell>
-                            ))}
-                          </TableRow>
-                        )
-                      })
-                    })()
-                  ) : (
-                    <TableRow>
-                      <TableCell
-                        colSpan={columns.length}
-                        className="h-24 text-center"
-                      >
-                        No results.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+                  <TableHeader className="sticky top-0 z-10 bg-background">
+                    {table.getHeaderGroups().map((headerGroup) => (
+                      <TableRow key={headerGroup.id}>
+                        {headerGroup.headers.map((header) => {
+                          const headerWidth = header.getSize()
+                          return (
+                            <TableHead
+                              key={header.id}
+                              style={{
+                                width: `${headerWidth}px`,
+                                minWidth: `${headerWidth}px`,
+                                maxWidth: `${headerWidth}px`,
+                              }}
+                            >
+                              {header.isPlaceholder
+                                ? null
+                                : header.column.getCanSort()
+                                  ? header.column.columnDef.header
+                                  : header.column.columnDef.header}
+                            </TableHead>
+                          )
+                        })}
+                      </TableRow>
+                    ))}
+                  </TableHeader>
+                  <TableBody
+                    style={{
+                      height: `${rowVirtualizer.getTotalSize()}px`,
+                      position: 'relative',
+                    }}
+                  >
+                    {rows.length > 0 ? (
+                      (() => {
+                        const virtualItems = rowVirtualizer.getVirtualItems()
+                        if (virtualItems.length === 0) {
+                          // Fallback if virtualizer hasn't initialized yet
+                          return rows.slice(0, 20).map((row) => {
+                            const company = row.original
+                            const isSelected = selectedCompanyId === company.id
+                            return (
+                            <TableRow
+                              key={row.id}
+                                data-state={isSelected && 'selected'}
+                                onClick={() => onSelectCompany(company.id)}
+                                className={`cursor-pointer hover:bg-muted/50 ${
+                                  isSelected ? 'bg-muted' : ''
+                                }`}
+                            >
+                              {row.getVisibleCells().map((cell) => {
+                                const headerWidth = cell.column.getSize()
+                                return (
+                                  <TableCell
+                                    key={cell.id}
+                                    style={{
+                                      width: `${headerWidth}px`,
+                                      minWidth: `${headerWidth}px`,
+                                      maxWidth: `${headerWidth}px`,
+                                    }}
+                                  >
+                                    {cell.column.columnDef.cell
+                                      ? cell.column.columnDef.cell(
+                                          cell.getContext(),
+                                        )
+                                      : cell.getValue()}
+                                  </TableCell>
+                                )
+                              })}
+                            </TableRow>
+                            )
+                          })
+                        }
+                        return virtualItems.map((virtualRow) => {
+                          const row = rows[virtualRow.index]
+                          if (!row) return null
+                          const company = row.original
+                          const isSelected = selectedCompanyId === company.id
+                          return (
+                            <TableRow
+                              key={row.id}
+                              data-state={isSelected && 'selected'}
+                              onClick={() => onSelectCompany(company.id)}
+                              className={`cursor-pointer hover:bg-muted/50 ${
+                                isSelected ? 'bg-muted' : ''
+                              }`}
+                              style={{
+                                position: 'absolute',
+                                top: 0,
+                                left: 0,
+                                width: '100%',
+                                height: `${virtualRow.size}px`,
+                                transform: `translateY(${virtualRow.start}px)`,
+                                display: 'table-row',
+                              }}
+                            >
+                              {row.getVisibleCells().map((cell) => {
+                                const headerWidth = cell.column.getSize()
+                                return (
+                                  <TableCell
+                                    key={cell.id}
+                                    style={{
+                                      width: `${headerWidth}px`,
+                                      minWidth: `${headerWidth}px`,
+                                      maxWidth: `${headerWidth}px`,
+                                    }}
+                                  >
+                                    {cell.column.columnDef.cell
+                                      ? cell.column.columnDef.cell(
+                                          cell.getContext(),
+                                        )
+                                      : cell.getValue()}
+                                  </TableCell>
+                                )
+                              })}
+                            </TableRow>
+                          )
+                        })
+                      })()
+                    ) : (
+                      <TableRow>
+                        <TableCell
+                          colSpan={columns.length}
+                          className="h-24 text-center"
+                        >
+                          No results.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </table>
+              </div>
             </div>
           </div>
 
