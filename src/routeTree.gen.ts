@@ -9,6 +9,7 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as FinancialSimulatorRouteImport } from './routes/financial-simulator'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutIndexRouteImport } from './routes/about/index'
 import { Route as DemoTrpcTodoRouteImport } from './routes/demo/trpc-todo'
@@ -28,6 +29,11 @@ import { Route as DemoStartSsrSpaModeRouteImport } from './routes/demo/start.ssr
 import { Route as DemoStartSsrFullSsrRouteImport } from './routes/demo/start.ssr.full-ssr'
 import { Route as DemoStartSsrDataOnlyRouteImport } from './routes/demo/start.ssr.data-only'
 
+const FinancialSimulatorRoute = FinancialSimulatorRouteImport.update({
+  id: '/financial-simulator',
+  path: '/financial-simulator',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
@@ -121,6 +127,7 @@ const DemoStartSsrDataOnlyRoute = DemoStartSsrDataOnlyRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/financial-simulator': typeof FinancialSimulatorRoute
   '/about/sub-route': typeof AboutSubRouteRoute
   '/dashboard/vc': typeof DashboardVcRoute
   '/demo/clerk': typeof DemoClerkRoute
@@ -141,6 +148,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/financial-simulator': typeof FinancialSimulatorRoute
   '/about/sub-route': typeof AboutSubRouteRoute
   '/dashboard/vc': typeof DashboardVcRoute
   '/demo/clerk': typeof DemoClerkRoute
@@ -162,6 +170,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/financial-simulator': typeof FinancialSimulatorRoute
   '/about/sub-route': typeof AboutSubRouteRoute
   '/dashboard/vc': typeof DashboardVcRoute
   '/demo/clerk': typeof DemoClerkRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/financial-simulator'
     | '/about/sub-route'
     | '/dashboard/vc'
     | '/demo/clerk'
@@ -204,6 +214,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/financial-simulator'
     | '/about/sub-route'
     | '/dashboard/vc'
     | '/demo/clerk'
@@ -224,6 +235,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/financial-simulator'
     | '/about/sub-route'
     | '/dashboard/vc'
     | '/demo/clerk'
@@ -245,6 +257,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  FinancialSimulatorRoute: typeof FinancialSimulatorRoute
   AboutSubRouteRoute: typeof AboutSubRouteRoute
   DashboardVcRoute: typeof DashboardVcRoute
   DemoClerkRoute: typeof DemoClerkRoute
@@ -266,6 +279,13 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/financial-simulator': {
+      id: '/financial-simulator'
+      path: '/financial-simulator'
+      fullPath: '/financial-simulator'
+      preLoaderRoute: typeof FinancialSimulatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -397,6 +417,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  FinancialSimulatorRoute: FinancialSimulatorRoute,
   AboutSubRouteRoute: AboutSubRouteRoute,
   DashboardVcRoute: DashboardVcRoute,
   DemoClerkRoute: DemoClerkRoute,

@@ -157,3 +157,15 @@ model Document {
   @@index([companyId])
   @@index([category, quarter])
 }
+
+model MarketHeatmapCell {
+  id         Int    @id @default(autoincrement())
+  row_index  Int
+  col_index  Int
+  value      Float  // 0-1 range
+  seed_hash  String // Deterministic seed identifier
+  
+  @@index([row_index])
+  @@index([col_index])
+  @@unique([row_index, col_index])
+}
