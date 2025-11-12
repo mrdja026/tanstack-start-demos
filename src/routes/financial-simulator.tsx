@@ -167,6 +167,7 @@ function DeferredHeatmapContent({
     cell: { row: number; col: number; value: number } | null,
   ) => void
 }) {
+  'use memo'
   const [schedulerStarted, setSchedulerStarted] = React.useState(false)
 
   // Initialize store with snapshot data when it resolves
@@ -186,11 +187,24 @@ function DeferredHeatmapContent({
 
   // Append deferred rows to store when promise resolves
   useEffect(() => {
+    let cancelled = false
+    
     deferredRows.then((remainingMatrix) => {
-      if (remainingMatrix.length > 0) {
+      // Only mutate store if component is still mounted
+      if (!cancelled && remainingMatrix.length > 0) {
         appendMatrixRows(remainingMatrix)
       }
+    }).catch((error) => {
+      // Handle promise rejection gracefully
+      if (!cancelled) {
+        console.error('Failed to load deferred rows:', error)
+      }
     })
+    
+    // Cleanup: cancel pending promise on unmount
+    return () => {
+      cancelled = true
+    }
   }, [deferredRows])
 
   return (
@@ -228,6 +242,7 @@ function DeferredHeatmapContent({
 }
 
 function FinancialSimulatorComponent() {
+  'use memo'
   const { snapshot, deferredRows } = Route.useLoaderData()
 
   // Cleanup: stop scheduler on unmount
