@@ -23,6 +23,11 @@ export type HeatmapRow = {
   data: Array<HeatmapDataPoint>
 }
 
+/**
+ * Memoized hook that transforms matrix data to Nivo format.
+ * Guards expensive work: matrix iteration, row diffing, and object creation.
+ * Kept intentionally per React 19 guidance - protects real computation.
+ */
 function useMemoizedHeatmapData(): Array<HeatmapRow> {
   const matrixLength = useStore(simulatorStore, (state) => state.matrix.length)
   const changedRowIndices = useStore(simulatorStore, (state) => Array.from(state.changedRowIndices).sort((a, b) => a - b))
@@ -120,6 +125,8 @@ function FullscreenHeatmapComponent() {
   const performance = useStore(simulatorStore, (state) => state.performance)
 
   // Transform HeatmapRow[] to matrix format (number[][])
+  // Guards expensive work: flatMap, Math.max, array allocation, nested iteration
+  // Kept intentionally per React 19 guidance - protects real computation
   const matrix: HeatmapMatrix = useMemo(() => {
     if (!heatmapData || heatmapData.length === 0) {
       return []

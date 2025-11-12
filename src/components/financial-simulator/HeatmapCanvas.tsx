@@ -1,9 +1,9 @@
-import React, { useMemo, useState, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-store'
 import { ResponsiveHeatMapCanvas } from '@nivo/heatmap'
 import { Maximize2 } from 'lucide-react'
-import { simulatorStore } from '@/lib/financial-simulator-store'
 import { Button } from '@/components/ui/button'
+import { simulatorStore } from '@/lib/financial-simulator-store'
 import { FullscreenHeatmapPortal } from './FullscreenHeatmapPortal'
 
 type HeatmapRow = {
@@ -17,10 +17,15 @@ export type HeatmapCanvasProps = {
   onCellHover?: (cell: { row: number; col: number; value: number } | null) => void
 }
 
-function useMemoizedHeatmapData(): HeatmapRow[] {
+/**
+ * Memoized hook that transforms matrix data to Nivo format.
+ * Guards expensive work: matrix iteration, row diffing, and object creation.
+ * Kept intentionally per React 19 guidance - protects real computation.
+ */
+function useMemoizedHeatmapData(): Array<HeatmapRow> {
   const matrixLength = useStore(simulatorStore, (state) => state.matrix.length)
   const changedRowIndices = useStore(simulatorStore, (state) => Array.from(state.changedRowIndices).sort((a, b) => a - b))
-  const previousDataRef = useRef<HeatmapRow[]>([])
+  const previousDataRef = useRef<Array<HeatmapRow>>([])
   
   return useMemo(() => {
     const state = simulatorStore.state
@@ -69,13 +74,6 @@ export function HeatmapCanvas({
 
   // Transform matrix to Nivo format (memoized)
   const heatmapData = useMemoizedHeatmapData()
-
-  // Memoized color scale - Diverging Red-Blue
-  const colors = useMemo(() => {
-    // Diverging Red-Blue color scale
-    // Red for low values (0), Blue for high values (1)
-    return ['#d73027', '#f46d43', '#fdae61', '#fee08b', '#e6f598', '#abdda4', '#66c2a5', '#3288bd', '#5e4fa2']
-  }, [])
 
   if (heatmapData.length === 0) {
     return (
