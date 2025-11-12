@@ -5,6 +5,7 @@ import {
   Link,
   Scripts,
   createRootRouteWithContext,
+  useRouterState,
 } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
@@ -100,6 +101,21 @@ function Devtools() {
 }
 
 function RootDocument({ children }: { children: React.ReactNode }) {
+  const router = useRouterState()
+  const isFullscreen = router.location.pathname === '/financial-simulator/fullscreen'
+
+  useEffect(() => {
+    if (isFullscreen) {
+      document.body.style.margin = '0'
+      document.body.style.padding = '0'
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.margin = ''
+      document.body.style.padding = ''
+      document.body.style.overflow = ''
+    }
+  }, [isFullscreen])
+
   return (
     <html lang="en">
       <head>
@@ -107,9 +123,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <ClerkProvider>
-          <Header />
+          {!isFullscreen && <Header />}
           {children}
-          <Devtools />
+          {!isFullscreen && <Devtools />}
         </ClerkProvider>
         <Scripts />
       </body>

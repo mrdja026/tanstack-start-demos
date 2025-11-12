@@ -21,6 +21,7 @@ export type SimulatorState = {
   isPaused: boolean
   selectedRow: number | null
   performance: PerformanceMetrics
+  changedRowIndices: Set<number>
 }
 
 const initialState: SimulatorState = {
@@ -38,6 +39,7 @@ const initialState: SimulatorState = {
     avgTickDuration: 0,
     lastTickTime: 0,
   },
+  changedRowIndices: new Set<number>(),
 }
 
 export const simulatorStore = new Store<SimulatorState>(initialState)
@@ -90,6 +92,7 @@ export function initializeMatrix(seedData: number[][]) {
     ...state,
     matrix: structuredClone(seedData),
     seedMatrix: structuredClone(seedData),
+    changedRowIndices: new Set<number>(),
   }))
 }
 
@@ -105,6 +108,7 @@ export function mutateRandomCells() {
   const cols = state.matrix[0]?.length || 0
   const totalCells = rows * cols
   const cellsToMutate = Math.max(1, Math.floor(totalCells * state.config.mutationSize))
+  const changedRows = new Set<number>()
 
   // Mutate random cells
   for (let i = 0; i < cellsToMutate; i++) {
@@ -114,6 +118,7 @@ export function mutateRandomCells() {
     const currentValue = newMatrix[row][col]
     const change = (Math.random() - 0.5) * 0.2 // -10% to +10%
     newMatrix[row][col] = Math.max(0, Math.min(1, currentValue + change))
+    changedRows.add(row)
   }
 
   const tickDuration = performance.now() - startTime
@@ -138,6 +143,7 @@ export function mutateRandomCells() {
   simulatorStore.setState((state) => ({
     ...state,
     matrix: newMatrix,
+    changedRowIndices: changedRows,
     performance: {
       fps: smoothedFps,
       mutationsPerSecond,
@@ -152,6 +158,7 @@ export function resetToSeed() {
   simulatorStore.setState((state) => ({
     ...state,
     matrix: structuredClone(state.seedMatrix),
+    changedRowIndices: new Set<number>(),
     performance: {
       fps: 0,
       mutationsPerSecond: 0,

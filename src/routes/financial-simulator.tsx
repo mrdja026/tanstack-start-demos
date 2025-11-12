@@ -2,8 +2,12 @@ import React, { useEffect, useMemo } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { createServerFn } from '@tanstack/react-start'
+import type { HeatmapMatrix } from '@/lib/financial-simulator-store'
+import {
+  initializeMatrix,
+  setSelectedRow,
+} from '@/lib/financial-simulator-store'
 import { prisma } from '@/db'
-import { initializeMatrix, setSelectedRow, type HeatmapMatrix } from '@/lib/financial-simulator-store'
 import { useTickScheduler } from '@/lib/financial-simulator-tick'
 import { HeatmapCanvas } from '@/components/financial-simulator/HeatmapCanvas'
 import { SimulatorControls } from '@/components/financial-simulator/SimulatorControls'
@@ -16,7 +20,7 @@ export type HeatmapDataPoint = {
 
 export type HeatmapRow = {
   id: string
-  data: HeatmapDataPoint[]
+  data: Array<HeatmapDataPoint>
 }
 
 const getHeatmapData = createServerFn({
@@ -24,14 +28,11 @@ const getHeatmapData = createServerFn({
 }).handler(async () => {
   // Fetch all heatmap cells from database
   const cells = await prisma.marketHeatmapCell.findMany({
-    orderBy: [
-      { row_index: 'asc' },
-      { col_index: 'asc' },
-    ],
+    orderBy: [{ row_index: 'asc' }, { col_index: 'asc' }],
   })
 
   // Transform into Nivo format: { id: row, data: [{ x: col, y: value }] }
-  const rowsMap = new Map<number, HeatmapDataPoint[]>()
+  const rowsMap = new Map<number, Array<HeatmapDataPoint>>()
 
   for (const cell of cells) {
     if (!rowsMap.has(cell.row_index)) {
@@ -44,7 +45,7 @@ const getHeatmapData = createServerFn({
   }
 
   // Convert map to array format
-  const heatmapData: HeatmapRow[] = Array.from(rowsMap.entries())
+  const heatmapData: Array<HeatmapRow> = Array.from(rowsMap.entries())
     .map(([rowIndex, data]) => ({
       id: `row-${rowIndex}`,
       data: data.sort((a, b) => a.x - b.x), // Ensure columns are sorted
@@ -76,10 +77,10 @@ export const Route = createFileRoute('/financial-simulator')({
 
 function FinancialSimulatorComponent() {
   const { heatmapData } = Route.useLoaderData()
-  
+
   // Transform HeatmapRow[] to matrix format (number[][])
   const matrix: HeatmapMatrix = useMemo(() => {
-    if (!heatmapData || heatmapData.length === 0) {
+    if (heatmapData.length === 0) {
       return []
     }
 
@@ -113,8 +114,20 @@ function FinancialSimulatorComponent() {
   // Start tick scheduler
   useTickScheduler()
 
+  const [hoveredCell, setHoveredCell] = React.useState<{
+    row: number
+    col: number
+    value: number
+  } | null>(null)
+
   const handleRowClick = (rowIndex: number) => {
     setSelectedRow(rowIndex)
+  }
+
+  const handleCellHover = (
+    cell: { row: number; col: number; value: number } | null,
+  ) => {
+    setHoveredCell(cell)
   }
 
   return (
@@ -135,11 +148,14 @@ function FinancialSimulatorComponent() {
       <div className="flex gap-6">
         {/* Heatmap */}
         <div className="flex-1 min-h-[600px] bg-background rounded-lg border p-4">
-          <HeatmapCanvas onRowClick={handleRowClick} />
+          <HeatmapCanvas
+            onRowClick={handleRowClick}
+            onCellHover={handleCellHover}
+          />
         </div>
 
         {/* Document Panel */}
-        <DocumentPanel />
+        <DocumentPanel hoveredCell={hoveredCell} />
       </div>
     </div>
   )

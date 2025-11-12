@@ -1,11 +1,8 @@
-import { useSyncExternalStore, useEffect } from 'react'
-import {
-  simulatorStore,
-  mutateRandomCells,
-} from './financial-simulator-store'
+import { useEffect, useSyncExternalStore } from 'react'
+import { mutateRandomCells, simulatorStore } from './financial-simulator-store'
 
 let tickIntervalId: ReturnType<typeof setInterval> | null = null
-let subscribers = new Set<() => void>()
+const subscribers = new Set<() => void>()
 
 function subscribe(callback: () => void) {
   subscribers.add(callback)
@@ -16,6 +13,11 @@ function subscribe(callback: () => void) {
 
 function getSnapshot(): boolean {
   return simulatorStore.state.isPaused
+}
+
+function getServerSnapshot(): boolean {
+  // During SSR, return paused state (true) to prevent tick loop from starting
+  return true
 }
 
 function notifySubscribers() {
@@ -72,7 +74,11 @@ simulatorStore.subscribe(() => {
  * Returns whether the tick loop is active
  */
 export function useTickScheduler() {
-  const isPaused = useSyncExternalStore(subscribe, getSnapshot)
+  const isPaused = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+  )
 
   // Start/stop tick loop based on pause state
   useEffect(() => {
@@ -89,4 +95,3 @@ export function useTickScheduler() {
 
   return { isActive: !isPaused }
 }
-
