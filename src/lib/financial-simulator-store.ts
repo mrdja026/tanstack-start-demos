@@ -96,6 +96,58 @@ export function initializeMatrix(seedData: number[][]) {
   }))
 }
 
+export function appendMatrixRows(additionalRows: number[][]) {
+  simulatorStore.setState((state) => {
+    if (state.matrix.length === 0) {
+      // If matrix is empty, initialize with additional rows
+      return {
+        ...state,
+        matrix: structuredClone(additionalRows),
+        seedMatrix: structuredClone(additionalRows),
+      }
+    }
+
+    // Ensure matrices have same column width before appending
+    const currentCols = state.matrix[0]?.length || 0
+    const additionalCols = additionalRows[0]?.length || 0
+    const maxCols = Math.max(currentCols, additionalCols)
+
+    // Pad existing matrix if needed
+    const paddedCurrent = state.matrix.map((row) => {
+      const padded = [...row]
+      while (padded.length < maxCols) {
+        padded.push(0)
+      }
+      return padded
+    })
+
+    // Pad additional rows if needed
+    const paddedAdditional = additionalRows.map((row) => {
+      const padded = [...row]
+      while (padded.length < maxCols) {
+        padded.push(0)
+      }
+      return padded
+    })
+
+    // Append rows to existing matrix
+    const newMatrix = [...paddedCurrent, ...structuredClone(paddedAdditional)]
+    const newSeedMatrix = [...state.seedMatrix.map((row) => {
+      const padded = [...row]
+      while (padded.length < maxCols) {
+        padded.push(0)
+      }
+      return padded
+    }), ...structuredClone(paddedAdditional)]
+    
+    return {
+      ...state,
+      matrix: newMatrix,
+      seedMatrix: newSeedMatrix,
+    }
+  })
+}
+
 export function mutateRandomCells() {
   const state = simulatorStore.state
   if (state.isPaused || state.matrix.length === 0) {
@@ -191,4 +243,51 @@ export function setSelectedRow(rowIndex: number | null) {
     selectedRow: rowIndex,
   }))
 }
+
+// Tick scheduler control
+let tickIntervalId: ReturnType<typeof setTimeout> | null = null
+
+function scheduleNextTick() {
+  const state = simulatorStore.state
+  if (tickIntervalId !== null) {
+    clearTimeout(tickIntervalId)
+  }
+  
+  if (state.isPaused || state.matrix.length === 0) {
+    tickIntervalId = null
+    return
+  }
+
+  tickIntervalId = setTimeout(() => {
+    mutateRandomCells()
+    scheduleNextTick()
+  }, state.config.tickInterval)
+}
+
+export function startTickScheduler() {
+  if (tickIntervalId !== null) {
+    return // Already running
+  }
+  
+  const state = simulatorStore.state
+  if (!state.isPaused && state.matrix.length > 0) {
+    scheduleNextTick()
+  }
+}
+
+export function stopTickScheduler() {
+  if (tickIntervalId !== null) {
+    clearTimeout(tickIntervalId)
+    tickIntervalId = null
+  }
+}
+
+// Subscribe to store changes to restart tick loop when config or pause state changes
+simulatorStore.subscribe(() => {
+  const state = simulatorStore.state
+  if (tickIntervalId !== null) {
+    // Restart with new interval or pause state
+    scheduleNextTick()
+  }
+})
 

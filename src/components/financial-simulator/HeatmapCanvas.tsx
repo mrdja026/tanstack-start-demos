@@ -13,6 +13,7 @@ type HeatmapRow = {
 
 export type HeatmapCanvasProps = {
   onRowClick?: (rowIndex: number) => void
+  onCellClick?: (cell: { row: number; col: number; value: number }) => void
   onCellHover?: (cell: { row: number; col: number; value: number } | null) => void
 }
 
@@ -59,7 +60,11 @@ function useMemoizedHeatmapData(): HeatmapRow[] {
   }, [matrixLength, changedRowIndices.join(',')])
 }
 
-export function HeatmapCanvas({ onRowClick, onCellHover }: HeatmapCanvasProps) {
+export function HeatmapCanvas({
+  onRowClick,
+  onCellClick,
+  onCellHover,
+}: HeatmapCanvasProps) {
   const [showFullscreen, setShowFullscreen] = useState(false)
 
   // Transform matrix to Nivo format (memoized)
@@ -131,8 +136,12 @@ export function HeatmapCanvas({ onRowClick, onCellHover }: HeatmapCanvasProps) {
         }}
         onClick={(cell) => {
           const rowIndex = Number.parseInt(cell.serieId.split('-')[1])
-          
-          if (onRowClick) {
+          const colIndex = cell.data.x
+          const value = cell.data.y
+
+          if (onCellClick) {
+            onCellClick({ row: rowIndex, col: colIndex, value })
+          } else if (onRowClick) {
             onRowClick(rowIndex)
           }
         }}
