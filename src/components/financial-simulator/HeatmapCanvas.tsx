@@ -1,10 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef } from 'react'
 import { useStore } from '@tanstack/react-store'
 import { ResponsiveHeatMapCanvas } from '@nivo/heatmap'
-import { Maximize2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { simulatorStore } from '@/lib/financial-simulator-store'
-import { FullscreenHeatmapPortal } from './FullscreenHeatmapPortal'
+import { useRenderFps } from '@/lib/use-render-fps'
 
 type HeatmapRow = {
   id: string
@@ -14,7 +12,15 @@ type HeatmapRow = {
 export type HeatmapCanvasProps = {
   onRowClick?: (rowIndex: number) => void
   onCellClick?: (cell: { row: number; col: number; value: number }) => void
-  onCellHover?: (cell: { row: number; col: number; value: number } | null) => void
+  onCellHover?: (
+    cell: { row: number; col: number; value: number } | null,
+  ) => void
+  /**
+   * Canvas resolution multiplier. Controls pixelRatio for rendering.
+   * Defaults to devicePixelRatio. Lower values (e.g., 0.5, 1) reduce resolution for better performance.
+   * Higher values (e.g., 2, 3) increase resolution for sharper rendering.
+   */
+  resolution?: number
 }
 
 /**
@@ -24,9 +30,11 @@ export type HeatmapCanvasProps = {
  */
 function useMemoizedHeatmapData(): Array<HeatmapRow> {
   const matrixLength = useStore(simulatorStore, (state) => state.matrix.length)
-  const changedRowIndices = useStore(simulatorStore, (state) => Array.from(state.changedRowIndices).sort((a, b) => a - b))
+  const changedRowIndices = useStore(simulatorStore, (state) =>
+    Array.from(state.changedRowIndices).sort((a, b) => a - b),
+  )
   const previousDataRef = useRef<Array<HeatmapRow>>([])
-  
+
   return useMemo(() => {
     const state = simulatorStore.state
     if (state.matrix.length === 0) {
@@ -35,7 +43,10 @@ function useMemoizedHeatmapData(): Array<HeatmapRow> {
     }
 
     // If no previous data or length changed, rebuild everything
-    if (previousDataRef.current.length === 0 || previousDataRef.current.length !== state.matrix.length) {
+    if (
+      previousDataRef.current.length === 0 ||
+      previousDataRef.current.length !== state.matrix.length
+    ) {
       const newData = state.matrix.map((row, rowIndex) => ({
         id: `row-${rowIndex}`,
         data: row.map((value, colIndex) => ({
@@ -69,11 +80,21 @@ export function HeatmapCanvas({
   onRowClick,
   onCellClick,
   onCellHover,
+  resolution,
 }: HeatmapCanvasProps) {
-  const [showFullscreen, setShowFullscreen] = useState(false)
+  // Track actual rendering FPS using requestAnimationFrame
+  useRenderFps()
 
   // Transform matrix to Nivo format (memoized)
   const heatmapData = useMemoizedHeatmapData()
+
+  // Calculate pixel ratio: use provided resolution, or default to devicePixelRatio
+  const pixelRatio =
+    resolution !== undefined
+      ? resolution
+      : typeof window !== 'undefined'
+        ? window.devicePixelRatio
+        : 1
 
   if (heatmapData.length === 0) {
     return (
@@ -85,18 +106,6 @@ export function HeatmapCanvas({
 
   return (
     <div className="w-full h-full relative">
-      {showFullscreen && (
-        <FullscreenHeatmapPortal onClose={() => setShowFullscreen(false)} />
-      )}
-      <Button
-        variant="outline"
-        size="icon"
-        className="absolute top-4 right-4 z-10 bg-background/80 backdrop-blur-sm"
-        onClick={() => setShowFullscreen(true)}
-        title="Open in fullscreen"
-      >
-        <Maximize2 className="h-4 w-4" />
-      </Button>
       <ResponsiveHeatMapCanvas
         data={heatmapData}
         margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
@@ -114,7 +123,7 @@ export function HeatmapCanvas({
         emptyColor="#555555"
         enableGridX={false}
         enableGridY={false}
-        pixelRatio={typeof window !== 'undefined' ? window.devicePixelRatio : 1}
+        pixelRatio={pixelRatio}
         animate={false}
         cellOpacity={1}
         tooltip={() => null}
@@ -122,7 +131,7 @@ export function HeatmapCanvas({
           const rowIndex = Number.parseInt(cell.serieId.split('-')[1])
           const colIndex = cell.data.x
           const value = cell.data.y
-          
+
           if (onCellHover) {
             onCellHover({ row: rowIndex, col: colIndex, value })
           }
@@ -147,4 +156,3 @@ export function HeatmapCanvas({
     </div>
   )
 }
-

@@ -8,7 +8,8 @@ export type SimulatorConfig = {
 }
 
 export type PerformanceMetrics = {
-  fps: number
+  fps: number // Simulation tick rate (ticks per second)
+  renderFps: number // Actual rendering FPS (frames per second)
   mutationsPerSecond: number
   avgTickDuration: number // milliseconds
   lastTickTime: number // timestamp
@@ -35,6 +36,7 @@ const initialState: SimulatorState = {
   selectedRow: null,
   performance: {
     fps: 0,
+    renderFps: 0,
     mutationsPerSecond: 0,
     avgTickDuration: 0,
     lastTickTime: 0,
@@ -197,6 +199,7 @@ export function mutateRandomCells() {
     matrix: newMatrix,
     changedRowIndices: changedRows,
     performance: {
+      ...state.performance,
       fps: smoothedFps,
       mutationsPerSecond,
       avgTickDuration: smoothedAvgTickDuration,
@@ -213,6 +216,7 @@ export function resetToSeed() {
     changedRowIndices: new Set<number>(),
     performance: {
       fps: 0,
+      renderFps: 0,
       mutationsPerSecond: 0,
       avgTickDuration: 0,
       lastTickTime: 0,
@@ -241,6 +245,16 @@ export function setSelectedRow(rowIndex: number | null) {
   simulatorStore.setState((state) => ({
     ...state,
     selectedRow: rowIndex,
+  }))
+}
+
+export function updateRenderFps(renderFps: number) {
+  simulatorStore.setState((state) => ({
+    ...state,
+    performance: {
+      ...state.performance,
+      renderFps,
+    },
   }))
 }
 

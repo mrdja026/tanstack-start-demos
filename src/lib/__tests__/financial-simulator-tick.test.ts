@@ -20,6 +20,7 @@ describe('Financial Simulator Tick Scheduler', () => {
       selectedRow: null,
       performance: {
         fps: 0,
+        renderFps: 0,
         mutationsPerSecond: 0,
         avgTickDuration: 0,
         lastTickTime: 0,

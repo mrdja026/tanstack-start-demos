@@ -150,7 +150,10 @@ export function SimulatorControls() {
           <div className="text-sm font-medium mb-2">Performance Metrics</div>
           <div className="flex flex-wrap gap-2">
             <Badge variant="secondary" className="text-xs">
-              FPS: {state.performance.fps.toFixed(1)}
+              Render FPS: {state.performance.renderFps.toFixed(1)}
+            </Badge>
+            <Badge variant="secondary" className="text-xs">
+              Tick Rate: {state.performance.fps.toFixed(1)}/s
             </Badge>
             <Badge variant="secondary" className="text-xs">
               Mutations/s: {state.performance.mutationsPerSecond.toFixed(0)}

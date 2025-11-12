@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as FinancialSimulatorRouteImport } from './routes/financial-simulator'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutIndexRouteImport } from './routes/about/index'
-import { Route as FinancialSimulatorFullscreenRouteImport } from './routes/financial-simulator.fullscreen'
 import { Route as DemoTrpcTodoRouteImport } from './routes/demo/trpc-todo'
 import { Route as DemoTanstackQueryRouteImport } from './routes/demo/tanstack-query'
 import { Route as DemoStoreRouteImport } from './routes/demo/store'
@@ -45,12 +44,6 @@ const AboutIndexRoute = AboutIndexRouteImport.update({
   path: '/about/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const FinancialSimulatorFullscreenRoute =
-  FinancialSimulatorFullscreenRouteImport.update({
-    id: '/fullscreen',
-    path: '/fullscreen',
-    getParentRoute: () => FinancialSimulatorRoute,
-  } as any)
 const DemoTrpcTodoRoute = DemoTrpcTodoRouteImport.update({
   id: '/demo/trpc-todo',
   path: '/demo/trpc-todo',
@@ -134,7 +127,7 @@ const DemoStartSsrDataOnlyRoute = DemoStartSsrDataOnlyRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/financial-simulator': typeof FinancialSimulatorRouteWithChildren
+  '/financial-simulator': typeof FinancialSimulatorRoute
   '/about/sub-route': typeof AboutSubRouteRoute
   '/dashboard/vc': typeof DashboardVcRoute
   '/demo/clerk': typeof DemoClerkRoute
@@ -142,7 +135,6 @@ export interface FileRoutesByFullPath {
   '/demo/store': typeof DemoStoreRoute
   '/demo/tanstack-query': typeof DemoTanstackQueryRoute
   '/demo/trpc-todo': typeof DemoTrpcTodoRoute
-  '/financial-simulator/fullscreen': typeof FinancialSimulatorFullscreenRoute
   '/about': typeof AboutIndexRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/demo/api/names': typeof DemoApiNamesRoute
@@ -156,7 +148,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/financial-simulator': typeof FinancialSimulatorRouteWithChildren
+  '/financial-simulator': typeof FinancialSimulatorRoute
   '/about/sub-route': typeof AboutSubRouteRoute
   '/dashboard/vc': typeof DashboardVcRoute
   '/demo/clerk': typeof DemoClerkRoute
@@ -164,7 +156,6 @@ export interface FileRoutesByTo {
   '/demo/store': typeof DemoStoreRoute
   '/demo/tanstack-query': typeof DemoTanstackQueryRoute
   '/demo/trpc-todo': typeof DemoTrpcTodoRoute
-  '/financial-simulator/fullscreen': typeof FinancialSimulatorFullscreenRoute
   '/about': typeof AboutIndexRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/demo/api/names': typeof DemoApiNamesRoute
@@ -179,7 +170,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/financial-simulator': typeof FinancialSimulatorRouteWithChildren
+  '/financial-simulator': typeof FinancialSimulatorRoute
   '/about/sub-route': typeof AboutSubRouteRoute
   '/dashboard/vc': typeof DashboardVcRoute
   '/demo/clerk': typeof DemoClerkRoute
@@ -187,7 +178,6 @@ export interface FileRoutesById {
   '/demo/store': typeof DemoStoreRoute
   '/demo/tanstack-query': typeof DemoTanstackQueryRoute
   '/demo/trpc-todo': typeof DemoTrpcTodoRoute
-  '/financial-simulator/fullscreen': typeof FinancialSimulatorFullscreenRoute
   '/about/': typeof AboutIndexRoute
   '/api/trpc/$': typeof ApiTrpcSplatRoute
   '/demo/api/names': typeof DemoApiNamesRoute
@@ -211,7 +201,6 @@ export interface FileRouteTypes {
     | '/demo/store'
     | '/demo/tanstack-query'
     | '/demo/trpc-todo'
-    | '/financial-simulator/fullscreen'
     | '/about'
     | '/api/trpc/$'
     | '/demo/api/names'
@@ -233,7 +222,6 @@ export interface FileRouteTypes {
     | '/demo/store'
     | '/demo/tanstack-query'
     | '/demo/trpc-todo'
-    | '/financial-simulator/fullscreen'
     | '/about'
     | '/api/trpc/$'
     | '/demo/api/names'
@@ -255,7 +243,6 @@ export interface FileRouteTypes {
     | '/demo/store'
     | '/demo/tanstack-query'
     | '/demo/trpc-todo'
-    | '/financial-simulator/fullscreen'
     | '/about/'
     | '/api/trpc/$'
     | '/demo/api/names'
@@ -270,7 +257,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  FinancialSimulatorRoute: typeof FinancialSimulatorRouteWithChildren
+  FinancialSimulatorRoute: typeof FinancialSimulatorRoute
   AboutSubRouteRoute: typeof AboutSubRouteRoute
   DashboardVcRoute: typeof DashboardVcRoute
   DemoClerkRoute: typeof DemoClerkRoute
@@ -312,13 +299,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/about'
       preLoaderRoute: typeof AboutIndexRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/financial-simulator/fullscreen': {
-      id: '/financial-simulator/fullscreen'
-      path: '/fullscreen'
-      fullPath: '/financial-simulator/fullscreen'
-      preLoaderRoute: typeof FinancialSimulatorFullscreenRouteImport
-      parentRoute: typeof FinancialSimulatorRoute
     }
     '/demo/trpc-todo': {
       id: '/demo/trpc-todo'
@@ -435,20 +415,9 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface FinancialSimulatorRouteChildren {
-  FinancialSimulatorFullscreenRoute: typeof FinancialSimulatorFullscreenRoute
-}
-
-const FinancialSimulatorRouteChildren: FinancialSimulatorRouteChildren = {
-  FinancialSimulatorFullscreenRoute: FinancialSimulatorFullscreenRoute,
-}
-
-const FinancialSimulatorRouteWithChildren =
-  FinancialSimulatorRoute._addFileChildren(FinancialSimulatorRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  FinancialSimulatorRoute: FinancialSimulatorRouteWithChildren,
+  FinancialSimulatorRoute: FinancialSimulatorRoute,
   AboutSubRouteRoute: AboutSubRouteRoute,
   DashboardVcRoute: DashboardVcRoute,
   DemoClerkRoute: DemoClerkRoute,

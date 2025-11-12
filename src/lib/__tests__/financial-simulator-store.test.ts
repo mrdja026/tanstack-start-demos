@@ -25,6 +25,7 @@ describe('Financial Simulator Store', () => {
       selectedRow: null,
       performance: {
         fps: 0,
+        renderFps: 0,
         mutationsPerSecond: 0,
         avgTickDuration: 0,
         lastTickTime: 0,
