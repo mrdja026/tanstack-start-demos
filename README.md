@@ -1,4 +1,16 @@
-Welcome to your new TanStack app!
+# Route
+
+- /financial-simulator
+
+## Goal to have a take a look at defered loading and streaming from Tanstack start
+
+# File changed
+
+- routes/financial-simulator.tsx
+
+## Heatmap 10ms update optimisation
+
+- lib used
 
 # Getting Started
 
